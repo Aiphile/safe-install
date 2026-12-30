@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: tests (${{ matrix.os }}, Python ${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ["3.10", "3.13"]
+    env:
+      SAFE_INSTALL_SCANNER: safe-install/scripts/safe_install_check.py
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Run regression tests
+        run: python -B tests/test_scanner.py
+
+  self-check:
+    name: self-check (PASS only)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Version and self-check (SARIF)
+        run: |
+          python -B safe-install/scripts/safe_install_check.py --version
+          python -B safe-install/scripts/safe_install_check.py safe-install --sarif > safe-install.sarif
+          python -B - <<'PY'
+          import json, sys
+          with open("safe-install.sarif", encoding="utf-8") as fh:
+              log = json.load(fh)
+          run = log["runs"][0]
+          verdict = run["properties"]["verdict"]
+          levels = [r["level"] for r in run["results"]]
+          print("verdict:", verdict, "| results:", len(levels), "| levels:", sorted(set(levels)))
+          if verdict != "PASS" or any(lvl != "note" for lvl in levels):
+              sys.exit("self-check must be PASS with INFO/note only")
+          PY
+      - name: Upload SARIF artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: safe-install-sarif
+          path: safe-install.sarif

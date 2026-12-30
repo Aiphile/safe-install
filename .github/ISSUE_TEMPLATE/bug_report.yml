@@ -1,0 +1,59 @@
+name: 误报 / 漏报 / 缺陷
+description: 报告扫描结果与预期不符或扫描器缺陷（请勿粘贴真实凭据、个人路径或恶意样本）
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！提交前请移除真实凭据、个人路径与隐私信息；安全漏洞请通过 Security Advisories 私下报告，不要公开细节。
+  - type: input
+    id: version
+    attributes:
+      label: 扫描器版本
+      description: 运行 `python -B safe-install/scripts/safe_install_check.py --version` 的输出
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: 对象类型
+      options:
+        - skill
+        - software
+        - plugin
+        - model
+        - archive
+        - unknown
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: 复现命令与输出
+      description: 可脱敏；请附 verdict、退出码与命中/漏掉的规则名
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期与实际
+      description: 说明为什么认为这是误报或漏报（含误报评估）
+    validations:
+      required: true
+  - type: textarea
+    id: sample
+    attributes:
+      label: 最小合成样本（可选）
+      description: 只接受合成/脱敏样本；可用字符串拼接拆分敏感串，避免直接粘贴可运行载荷
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 确认
+      options:
+        - label: 我已移除真实凭据、个人路径与隐私信息
+          required: true
+        - label: 我未粘贴可直接运行的恶意样本或未去角化 IOC
+          required: true

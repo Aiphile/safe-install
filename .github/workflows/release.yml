@@ -1,0 +1,43 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      SAFE_INSTALL_SCANNER: safe-install/scripts/safe_install_check.py
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Run regression tests
+        run: python -B tests/test_scanner.py
+      - name: Self-check
+        run: python -B safe-install/scripts/safe_install_check.py safe-install --json > self-check.json
+      - name: Build release archive
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          VERSION="${TAG#v}"
+          mkdir -p dist
+          git archive --format=zip --prefix="safe-install/" -o "dist/safe-install-${VERSION}.zip" "HEAD:safe-install"
+          (cd dist && sha256sum "safe-install-${VERSION}.zip" > SHA256SUMS)
+          unzip -l "dist/safe-install-${VERSION}.zip"
+          cat "dist/SHA256SUMS"
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" dist/safe-install-*.zip dist/SHA256SUMS \
+            --title "safe-install ${TAG}" --generate-notes
